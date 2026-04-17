@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The TutorX - Hệ Thống Bản Đồ Gia Sư</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+
+    <style>
+        :root {
+            --tutorx-dark: #001f3f;
+            --tutorx-gold: #c5a059;
+            --white: #ffffff;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Arial, sans-serif; }
+        
+        #map { height: 100vh; width: 100%; z-index: 1; }
+
+        /* Giao diện thanh tìm kiếm */
+        .search-wrapper {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            z-index: 1000; width: 90%; max-width: 550px;
+        }
+
+        .search-bar {
+            background: var(--white);
+            padding: 8px 15px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            border: 2px solid var(--tutorx-dark);
+        }
+
+        .search-bar input {
+            border: none; outline: none; width: 100%;
+            padding: 10px; font-size: 16px; border-radius: 50px;
+        }
+
+        .brand-label {
+            background: var(--tutorx-dark);
+            color: var(--tutorx-gold);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-right: 10px;
+            white-space: nowrap;
+            font-size: 14px;
+        }
+
+        /* Tùy chỉnh Popup */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 5px;
+        }
+        .popup-card { text-align: center; padding: 10px; }
+        .popup-card h3 { margin: 0; color: var(--tutorx-dark); font-size: 16px; }
+        .popup-card p { margin: 5px 0; font-size: 13px; color: #555; }
+        .popup-btn {
+            background: var(--tutorx-dark);
+            color: var(--tutorx-gold);
+            border: none; padding: 8px 15px;
+            border-radius: 5px; cursor: pointer;
+            font-weight: bold; margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="search-wrapper">
+    <div class="search-bar">
+        <div class="brand-label">The TutorX</div>
+        <input type="text" id="searchInput" placeholder="Tìm tên gia sư hoặc địa chỉ...">
+    </div>
+</div>
+
+<div id="map"></div>
+
+<script>
+    // 1. Khởi tạo Map (Tâm tại TP.HCM)
+    const map = L.map('map').setView([10.7769, 106.7009], 12);
+
+    // Nền bản đồ phong cách tối giản (Light Mode)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; The TutorX Việt Nam'
+    }).addTo(map);
+
+    // 2. Link CSV bạn cung cấp
+    const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSlme3uuLIsQM0gadgkE3zRnviTSjXjQUaMEnlTd1qMNGemZZ0JuzGwsyhx0zn84RP_USkbKmGvDVAa/pub?gid=0&single=true&output=csv';
+
+    let allMarkers = [];
+
+    // 3. Xử lý dữ liệu
+    Papa.parse(csvUrl, {
+        download: true,
+        header: true,
+        complete: function(results) {
+            results.data.forEach(function(row) {
+                // Lấy tọa độ từ các cột "Vĩ độ" và "Kinh độ" (hoặc "Lat", "Lng")
+                const lat = parseFloat(row['Vĩ độ'] || row['Lat']);
+                const lng = parseFloat(row['Kinh độ'] || row['Lng']);
+                const address = row['Địa chỉ'] || "TP. Hồ Chí Minh";
+                const name = row['Tên gia sư'] || "Gia sư TutorX";
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    const marker = L.marker([lat, lng]).addTo(map);
+                    
+                    const popupContent = `
+                        <div class="popup-card">
+                            <h3>${name}</h3>
+                            <p>📍 ${address}</p>
+                            <button class="popup-btn" onclick="alert('Đang kết nối tới gia sư...')">Xem Hồ Sơ</button>
+                        </div>
+                    `;
+                    
+                    marker.bindPopup(popupContent);
+                    
+                    allMarkers.push({
+                        marker: marker,
+                        data: (name + " " + address).toLowerCase()
+                    });
+                }
+            });
+        }
+    });
+
+    // 4. Tìm kiếm Real-time
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+        const query = e.target.value.toLowerCase();
+        allMarkers.forEach(item => {
+            if (item.data.includes(query)) {
+                map.addLayer(item.marker);
+            } else {
+                map.removeLayer(item.marker);
+            }
+        });
+    });
+</script>
+
+</body>
+</html>
